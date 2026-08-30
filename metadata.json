@@ -1,0 +1,7 @@
+{
+  "name": "Arushi AI",
+  "description": "Multilingual AI Voice Assistant with real-time speech and native Android device app control",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+
