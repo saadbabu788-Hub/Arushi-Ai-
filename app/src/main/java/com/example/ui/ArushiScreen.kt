@@ -99,11 +99,14 @@ fun ArushiScreen(
     }
 
     LaunchedEffect(Unit) {
-        val permissions = arrayOf(
+        val permissions = mutableListOf(
             Manifest.permission.RECORD_AUDIO,
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.CALL_PHONE
         )
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
         val needed = permissions.filter {
             ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
         }
@@ -140,11 +143,21 @@ fun ArushiScreen(
                 onClearClick = { viewModel.clearHistory() }
             )
 
+            // Wake-Word Background Service Card
+            WakeWordStatusCard(
+                isEnabled = uiState.isWakeWordEnabled,
+                statusText = uiState.wakeWordStatus,
+                lastDetectedWakeWord = uiState.lastDetectedWakeWord,
+                onToggle = { enable ->
+                    viewModel.toggleWakeWordService(enable)
+                }
+            )
+
             // Center Animated Voice Orb & Stage
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(

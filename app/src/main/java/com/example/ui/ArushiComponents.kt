@@ -437,3 +437,109 @@ fun MessageBubble(
         }
     }
 }
+
+@Composable
+fun WakeWordStatusCard(
+    isEnabled: Boolean,
+    statusText: String,
+    lastDetectedWakeWord: String?,
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "WakeWordPulse")
+    val glowAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "Glow"
+    )
+
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isEnabled) Color(0xFF1B1B36) else Color(0xFF161622)
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (isEnabled) ArushiSecondary.copy(alpha = glowAlpha) else Color.White.copy(alpha = 0.1f)
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .testTag("wakeword_status_card")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .background(
+                            if (isEnabled) ArushiSecondary.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.05f),
+                            CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Mic,
+                        contentDescription = "Wake Word",
+                        tint = if (isEnabled) ArushiSecondary else Color.White.copy(alpha = 0.4f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "“Hey Aarushi” Wake Word",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                        if (isEnabled) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .background(ArushiSecondary, CircleShape)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = if (isEnabled) statusText else "Tap switch to enable background voice detection",
+                        fontSize = 11.sp,
+                        color = if (isEnabled) ArushiSecondary.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.5f),
+                        maxLines = 1
+                    )
+                }
+            }
+
+            androidx.compose.material3.Switch(
+                checked = isEnabled,
+                onCheckedChange = onToggle,
+                colors = androidx.compose.material3.SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = ArushiSecondary,
+                    uncheckedThumbColor = Color.Gray,
+                    uncheckedTrackColor = Color(0xFF2C2D3A)
+                ),
+                modifier = Modifier.testTag("wakeword_toggle_switch")
+            )
+        }
+    }
+}
+

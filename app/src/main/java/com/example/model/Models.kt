@@ -70,5 +70,8 @@ data class ArushiUiState(
     val pendingActionNotice: String? = null,
     val userEmail: String? = null,
     val isUserSignedIn: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val isWakeWordEnabled: Boolean = true,
+    val wakeWordStatus: String = "Listening for 'Hey Aarushi'",
+    val lastDetectedWakeWord: String? = null
 )

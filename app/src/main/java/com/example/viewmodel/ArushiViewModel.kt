@@ -15,6 +15,7 @@ import com.example.model.ConnectionStatus
 import com.example.model.ContactInfo
 import com.example.model.MessageSender
 import com.example.model.ToolExecutionResult
+import com.example.service.WakeWordService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,13 +71,105 @@ class ArushiViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
+        // Monitor background WakeWordService running status
+        viewModelScope.launch {
+            WakeWordService.isRunning.collect { running ->
+                _uiState.update { it.copy(isWakeWordEnabled = running) }
+            }
+        }
+
+        // Monitor background WakeWordService status string
+        viewModelScope.launch {
+            WakeWordService.serviceStatus.collect { status ->
+                _uiState.update { it.copy(wakeWordStatus = status) }
+            }
+        }
+
+        // Collect incoming wake word events
+        viewModelScope.launch {
+            WakeWordService.wakeWordEvents.collect { command ->
+                if (!command.isNullOrBlank()) {
+                    handleWakeWordTriggeredWithCommand(command)
+                } else {
+                    handleWakeWordTriggeredWithoutCommand()
+                }
+            }
+        }
+
+        // Auto-start wake-word service by default if microphone is accessible
+        if (recordEngine.hasRecordPermission()) {
+            WakeWordService.startService(getApplication())
+        }
+
         // Initial welcome message from Arushi
         val welcomeMsg = ChatMessage(
             sender = MessageSender.ARUSHI,
-            text = "Namaste! I am Arushi, your AI voice assistant. I understand Hindi, English, Hinglish, Marathi, Bengali, Tamil, Telugu, and more! Say 'WhatsApp kholo', 'Call Mom', or 'Open YouTube' to start.",
+            text = "Namaste! I am Arushi, your AI voice assistant. Say 'Hey Aarushi' anytime to activate me, or tap the mic. I can open WhatsApp, YouTube, Instagram, call contacts, and answer anything in Hindi or English!",
             language = "Hinglish / Multi"
         )
         _uiState.update { it.copy(messages = listOf(welcomeMsg)) }
+    }
+
+    /**
+     * Start/stop background Wake-Word Foreground Service
+     */
+    fun toggleWakeWordService(enable: Boolean) {
+        val app = getApplication<Application>()
+        if (enable) {
+            if (recordEngine.hasRecordPermission()) {
+                WakeWordService.startService(app)
+                _uiState.update { it.copy(isWakeWordEnabled = true, wakeWordStatus = "Listening for 'Hey Aarushi'...") }
+            } else {
+                _uiState.update { it.copy(errorMessage = "Microphone permission required for 'Hey Aarushi' background wake word.") }
+            }
+        } else {
+            WakeWordService.stopService(app)
+            _uiState.update { it.copy(isWakeWordEnabled = false, wakeWordStatus = "Wake-word detection paused") }
+        }
+    }
+
+    /**
+     * Triggered when user says "Hey Aarushi [command]" (e.g. "Hey Aarushi weather batao")
+     */
+    fun handleWakeWordTriggeredWithCommand(command: String) {
+        trackPlayer.stopPlayback()
+        _uiState.update {
+            it.copy(
+                lastDetectedWakeWord = "Hey Aarushi",
+                assistantState = AssistantState.THINKING,
+                pendingActionNotice = null
+            )
+        }
+
+        val userMessage = ChatMessage(
+            sender = MessageSender.USER,
+            text = "🎙️ Hey Aarushi, $command"
+        )
+        _uiState.update { it.copy(messages = it.messages + userMessage) }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            firebaseSync.saveMessage(userMessage)
+
+            val turnResult = geminiClient.processTurn(
+                userText = command,
+                userAudioBase64 = null
+            )
+
+            handleTurnResult(turnResult)
+        }
+    }
+
+    /**
+     * Triggered when user says just "Hey Aarushi" -> start listening for speech command
+     */
+    fun handleWakeWordTriggeredWithoutCommand() {
+        trackPlayer.stopPlayback()
+        _uiState.update {
+            it.copy(
+                lastDetectedWakeWord = "Hey Aarushi"
+            )
+        }
+        startListening()
     }
 
     /**
