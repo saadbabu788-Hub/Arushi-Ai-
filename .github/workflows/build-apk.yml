@@ -156,20 +156,28 @@ jobs:
           TITLE="Debug APK Build #${{ github.run_number }}"
           TARGET_COMMIT="${{ github.sha }}"
 
-          NOTES="### Debug APK Build #${{ github.run_number }}
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+          cat << 'EOF' > "$NOTES_FILE"
+          EOF
+          cat << EOF > "$NOTES_FILE"
+          ### Debug APK Build #${{ github.run_number }}
 
-- **Build Type**: Automatically generated debug APK
-- **Built By**: GitHub Actions
-- **Run Number**: ${{ github.run_number }}
-- **Run Attempt**: ${{ github.run_attempt }}
-- **Source Commit SHA**: ${{ github.sha }}
-- **Intended Use**: Testing and evaluation
-- **Notice**: This APK is signed with a temporary debug keystore and is not a Google Play Store production release."
+          - **Build Type**: Automatically generated debug APK
+          - **Built By**: GitHub Actions
+          - **Run Number**: ${{ github.run_number }}
+          - **Run Attempt**: ${{ github.run_attempt }}
+          - **Source Commit SHA**: ${{ github.sha }}
+          - **Intended Use**: Testing and evaluation
+          - **Notice**: This APK is signed with a temporary debug keystore and is not a Google Play Store production release.
+          EOF
+
+          # Remove leading whitespace added by indent
+          sed -i 's/^[[:space:]]*//' "$NOTES_FILE"
 
           echo "Publishing release with tag: $TAG"
           gh release create "$TAG" "$ASSET_PATH" \
             --title "$TITLE" \
-            --notes "$NOTES" \
+            --notes-file "$NOTES_FILE" \
             --target "$TARGET_COMMIT" \
             --latest
 
